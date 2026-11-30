@@ -3,6 +3,8 @@
 > Built for the **#BuildHybridAI 2026** Hackathon with **Firebase AI Logic** (`gemini-3.8-flash`, `gemini-3.1-flash-tts-preview`) and **Chrome Prompt API** (`Gemini Nano`).
 
 - **Live Demo**: [https://synapsevault-38f14.web.app](https://synapsevault-38f14.web.app) *(Note: Firebase App Check uses a debug token for hackathon evaluation so judges can test across environments without reCAPTCHA friction.)*
+- **Repository**: [https://github.com/ritesh-1912/SynapseVault-FirebaseAI](https://github.com/ritesh-1912/SynapseVault-FirebaseAI)
+- **Demo Video**: [YOUTUBE_DEMO_URL]
 
 [![Firebase](https://img.shields.io/badge/Firebase-v11.4+-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
 [![Gemini 3.8 Flash](https://img.shields.io/badge/Gemini-3.8--flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
@@ -105,21 +107,27 @@ SynapseVault pairs a disciplined editorial layout with a **Light / Dark theme to
     rules_version = '2';
     service cloud.firestore {
       match /databases/{database}/documents {
+        function isAuthenticated() {
+          return request.auth != null;
+        }
+        function isOwner(userId) {
+          return isAuthenticated() && request.auth.uid == userId;
+        }
         match /{document=**} {
           allow read, write: if false;
         }
         match /users/{userId} {
-          allow read, write: if request.auth != null && request.auth.uid == userId;
+          allow read, write: if isOwner(userId);
           match /workspaces/{workspaceId} {
-            allow read, write: if request.auth != null && request.auth.uid == userId;
+            allow read, write: if isOwner(userId);
             match /{allSubcollections=**} {
-              allow read, write: if request.auth != null && request.auth.uid == userId;
+              allow read, write: if isOwner(userId);
             }
           }
           match /records/{recordId} {
-            allow read, write: if request.auth != null && request.auth.uid == userId;
+            allow read, write: if isOwner(userId);
             match /{allSubcollections=**} {
-              allow read, write: if request.auth != null && request.auth.uid == userId;
+              allow read, write: if isOwner(userId);
             }
           }
         }
@@ -146,8 +154,8 @@ SynapseVault pairs a disciplined editorial layout with a **Light / Dark theme to
 ### Installation
 ```bash
 # 1. Clone the repository
-git clone https://github.com/ritesh-1912/Firebase-Hackathon.git
-cd Firebase-Hackathon
+git clone https://github.com/ritesh-1912/SynapseVault-FirebaseAI.git
+cd SynapseVault-FirebaseAI
 
 # 2. Install dependencies
 npm install
@@ -158,7 +166,7 @@ cp .env.example .env
 # 4. Start the local Vite development server
 npm run dev
 
-# 5. Run the automated verification suite (15 Vitest unit/integration tests)
+# 5. Run the automated verification suite (15/15 Vitest assertions)
 npm test
 
 # 6. Build for production

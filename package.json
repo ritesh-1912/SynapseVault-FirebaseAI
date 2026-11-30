@@ -1,7 +1,12 @@
 {
-  "name": "firebase-hybrid-ai-app",
+  "name": "synapsevault",
   "private": true,
   "version": "0.1.0",
+  "description": "Local-First Multimodal Knowledge Graph & Hybrid Research OS powered by Chrome Prompt API (Gemini Nano) and Firebase AI Logic.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ritesh-1912/SynapseVault-FirebaseAI.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
