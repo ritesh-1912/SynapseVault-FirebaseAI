@@ -4,13 +4,13 @@
 
 - **Live Demo**: [https://synapsevault-38f14.web.app](https://synapsevault-38f14.web.app) *(Note: Firebase App Check uses a debug token for hackathon evaluation so judges can test across environments without reCAPTCHA friction.)*
 - **Repository**: [https://github.com/ritesh-1912/SynapseVault-FirebaseAI](https://github.com/ritesh-1912/SynapseVault-FirebaseAI)
-- **Demo Video**: https://youtu.be/nhnYztxYwCA
+- **Demo Video**: [Watch Demo Video](https://youtu.be/nhnYztxYwCA)
 
 [![Firebase](https://img.shields.io/badge/Firebase-v11.4+-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
 [![Gemini 3.8 Flash](https://img.shields.io/badge/Gemini-3.8--flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![Gemini TTS Preview](https://img.shields.io/badge/Gemini_TTS-3.1--flash--tts-green?logo=google&logoColor=white)](https://ai.google.dev/)
 [![Chrome AI](https://img.shields.io/badge/Chrome_Prompt_API-Gemini_Nano-34A853?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/ai/built-in)
-[![Firebase App Check](https://img.shields.io/badge/App_Check-reCAPTCHA_v3-00ACC1?logo=google&logoColor=white)](https://firebase.google.com/docs/app-check)
+[![Firebase App Check](https://img.shields.io/badge/App_Check-Enterprise_%2F_Debug-00ACC1?logo=google&logoColor=white)](https://firebase.google.com/docs/app-check)
 [![PWA Ready](https://img.shields.io/badge/PWA-Offline_First-8A2BE2?logo=pwa&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
@@ -34,7 +34,7 @@ They face five critical engineering bottlenecks that pure cloud or pure on-devic
 
 ```mermaid
 flowchart TD
-    User["Researcher / Evaluator / Judge"] --> UI["SynapseVault Studio UI (3-Pane Studio)"]
+    User["Researcher / Evaluator / Judge"] --> UI["SynapseVault Dual-Theme Editorial UI"]
     
     subgraph Ingestion["1. Client-Side Multimodal Ingestion Layer"]
         UI --> Parser["Document Parser (pdfjs-dist / Text / Images)"]
@@ -206,9 +206,15 @@ For evaluators running locally:
 2. To whitelist your debug token in Firebase:
    - Navigate to **Firebase Console -> App Check -> Apps -> Manage debug tokens**.
    - Add your debug token to allow local API access.
-3. Alternatively, set your token in `.env`:
+3. Alternatively, configure `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN` in `.env`:
+   - Set `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN=true` to auto-generate a console debug token.
+   - Or supply a pre-registered UUID token string directly from **Firebase Console -> App Check -> Apps -> Manage debug tokens**:
    ```bash
+   # Auto-generate debug token in browser console:
    VITE_FIREBASE_APPCHECK_DEBUG_TOKEN=true
+
+   # Or use a pre-registered UUID token string from Firebase Console:
+   # VITE_FIREBASE_APPCHECK_DEBUG_TOKEN=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
    ```
 
 ---
