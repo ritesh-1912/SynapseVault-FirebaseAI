@@ -66,34 +66,31 @@ flowchart TD
 
 ---
 
-## 3. Archival Paper & Ink Editorial Workspace (`#FBFBF9`)
+## 3. Dual-Theme Editorial Workspace (Warm Archival & Obsidian Studio)
 
-SynapseVault uses a quiet, restrained paper-and-ink editorial workspace inspired by Notion, Readwise Reader, and Apple Notes:
+SynapseVault pairs a disciplined editorial layout with a **Light / Dark theme toggle** (`src/hooks/useTheme.ts`, persisted under `synapsevault-theme`): **Warm Archival** (`#F8F7F4` canvas, `#FFFFFF` cards) and **Obsidian Studio** (`#0B0B0D` canvas, `#16161A` cards).
 
-### 1. Minimal 48px Top Bar & Engine Popover (`src/components/TelemetryHeader.tsx`)
-- **Left**: Collapsible sidebar toggle + `SynapseVault` wordmark in `Newsreader`.
-- **Center**: Underline navigation tabs: **`Canvas`** | **`Redactions`** | **`Briefing`**.
+### 1. Upgraded 52px Top Bar, Evaluator Walkthrough & Theme Toggle (`src/components/TelemetryHeader.tsx`)
+- **Left**: Collapsible sidebar toggle + architectural inline SVG geometric brand mark + `SynapseVault` wordmark in `Newsreader`.
+- **Center**: Underline navigation tabs (`Canvas`, `Redactions`, `Briefing`) displaying live entity, PII redaction, and contradiction counts once sources are processed.
 - **Right**:
-  - **Engine Status Trigger**: Compact `6px` dot (`#166534` Local, `#1D4ED8` Cloud) + latency label (`Local · 142ms` or `Cloud`). Clicking opens a white popover with **Routing Mode** radio controls (`Auto Hybrid`, `Strict Local`, `Cloud Only`), Gemini Nano status/download progress, non-Chrome fallback guidance, total local runs / `$` saved, and **`Run local vs. cloud benchmark`**.
-  - **Account Control**: Compact avatar initial / `Sign in` menu (Anonymous Judge auto-auth with optional Google Sign-In).
+  - **Guide (Evaluator Walkthrough)**: Dismissible 5-step interactive checklist with completion progress (`0/5` → `5/5`) that auto-checks actions as you explore and lets judges jump directly to any stage.
+  - **Engine Status Trigger**: Compact dot (`#15803D`/`#34D399` Local, `#1D4ED8`/`#60A5FA` Cloud) + latency pill (`Local · 142ms` or `Cloud`). Clicking opens the routing popover (`Auto Hybrid`, `Strict Local`, `Cloud Only`), Gemini Nano status/download progress, non-Chrome fallback notes, local run savings, and **`Run local vs. cloud benchmark`**.
+  - **Light / Dark Toggle & Account Control**: Sun/Moon theme switcher + Anonymous Judge auto-auth with optional Google Sign-In.
 
-### 2. Editorial Empty State & 240px Source Sidebar (`src/components/SourceVault.tsx`)
-- **Empty State**: Centered editorial canvas on `#FBFBF9` with `Newsreader` headline (*"Private research, mapped locally."*), concise summary, solid `#141413` **`Load sample case study`** button (1-click launch of the **Project Helios** 3-document case study), and bordered **`Upload files`** button.
-- **Collapsible `240px` `#F3F3EF` Sidebar**: Clean vertical list of loaded files (clicking focuses a document on the canvas), `+ Add documents` dropzone (`PDF`, `MD`, `TXT`, `PNG`, `JPG`), and `Saved vaults` access.
+### 2. Guided Editorial Onboarding & 252px Source Sidebar (`src/App.tsx`, `src/components/SourceVault.tsx`)
+- **Guided Onboarding Canvas**: Centered `max-w-3xl` empty state featuring the hybrid inference eyebrow pill, `Newsreader` headline, **`Load Sample Investigation (Project Helios)`** CTA, drag-and-drop **`Upload PDF, Markdown, or Image`**, and a **3-Step Horizontal Pipeline Overview** (`01 · On-Device Privacy Firewall` → `02 · Local Knowledge Graph` → `03 · Sanitized Cloud Synthesis`).
+- **Collapsible `252px` Sidebar**: Clean file list with `PDF`/`MD`/`IMG`/`TXT` type badges, per-file extracted node & blocked PII counts, refined dropzone, and `Saved vaults` access.
 
 ### 3. Architectural Knowledge Graph Canvas (`src/components/GraphCanvas.tsx`)
-- Full-height `#FBFBF9` canvas with subtle `#D8D8D2` dots (minimap removed for visual clarity).
-- **Minimal Node Cards**: Crisp white rectangles (`#FFFFFF`, `1px` `#DFDFD9` border) showing solely a `6px` category dot and `13px` title.
-- **Edges**: Thin `#C8C8C0` bezier curves; `CONTRADICTS` relations render as `#B91C1C` dashed curves with clean white-backed labels.
-- **Bottom Ask Bar**: Centered Spotlight-style `"Ask your local vault..."` pill input displaying answers in a dismissible white popover directly above the input.
-- **340px Slide-Over Inspector**: Clicking any node opens a right-side white drawer with category dot, `Newsreader` serif node title, summary, linked source, and connections.
+- Theme-adaptive dot-grid canvas with `<Controls />`, a top-left floating **Canvas Legend & Hint Bar**, and a top-right **`Review Redactions →`** directional CTA.
+- **Editorial Node Cards**: Elevated cards featuring a `3px` left semantic color bar, uppercase `10px` category label, `13px` title, hover lift, and selected focus ring; `CONTRADICTS` relations render as clickable dashed crimson/coral edges.
+- **Bottom Ask Bar & `340px` Node Inspector**: Spotlight `"Ask your local vault..."` Q&A bar plus slide-over drawer showing node summary, linked source file, and clickable graph connections.
 
-### 4. Editorial Full-Page Views (`src/components/IntelligencePanel.tsx`)
-- **`Redactions` Tab**: Single-line header summary (*"X sensitive items blocked locally before cloud sync"*), document selector dropdown, two-column split layout (`Original on device` vs. `Sanitized for cloud`) separated by a `1px` hairline divider, and stark `#141413` monospace `[REDACTED_*]` bars.
-- **`Briefing` Tab**: Published-memo layout (`max-w-2xl`) with `Generate cloud briefing` + collapsible `Inspect sanitized payload`, `Newsreader` report title, minimal inline Audio Briefing bar (`gemini-3.1-flash-tts-preview` / Web Speech fallback), `Executive Summary`, `Detected Contradictions` (`2px` `#B91C1C` left border), `Knowledge Gaps`, and `Recommended Actions`.
-
-### 5. Minimal Benchmark Modal (`src/components/BenchmarkModal.tsx`)
-- Clean white modal (`"On-Device vs. Cloud Benchmark"`) with `Run comparison` button and border-collapsed `tabular-nums` comparison table (`Latency (ms)`, `Network Egress`, `Privacy Exposure`, `Cost`, `Extracted Nodes`).
+### 4. Privacy Redactions, Cloud Briefing & Benchmark (`src/components/IntelligencePanel.tsx`, `src/components/BenchmarkModal.tsx`)
+- **`Redactions` Tab**: Top **Privacy Firewall Summary Strip** (`PII Items Blocked Locally`, `Cloud Data Exposure: 0 Raw Bytes`, `Processing Engine`) with **`Proceed to Cloud Briefing →`**, document selector, and side-by-side `Original on Device` vs. `Sanitized for Cloud` diff using crisp `[REDACTED_*]` ink bars.
+- **`Briefing` Tab**: Pre-synthesis confirmation card with `Inspect Sanitized Payload` preview and `Generate Cloud Briefing`, followed by an elevated **Audio Briefing Player** (`gemini-3.1-flash-tts-preview` / Web Speech API fallback), `Executive Summary`, left-bordered `Detected Contradictions` callouts, `Knowledge Gaps`, `Recommended Actions`, and **`Compare Local vs. Cloud Benchmark →`**.
+- **Benchmark Modal**: 3-stat highlight strip (`Speedup Factor`, `Local Egress: 0 B`, `Local Cost: $0.00`) above the `tabular-nums` side-by-side comparison table.
 
 ---
 
@@ -160,6 +157,12 @@ cp .env.example .env
 
 # 4. Start the local Vite development server
 npm run dev
+
+# 5. Run the automated verification suite (15 Vitest unit/integration tests)
+npm test
+
+# 6. Build for production
+npm run build
 ```
 
 ---
@@ -217,8 +220,9 @@ For evaluators running locally:
 - **Local On-Device AI**: Chrome Prompt API (`LanguageModel.availability()`, Gemini Nano)
 - **Cloud Multimodal AI**: Firebase AI Logic (`getAI()`, `getGenerativeModel()`, `GoogleAIBackend`, `gemini-3.8-flash`, `gemini-3.1-flash-tts-preview`)
 - **Security & Infrastructure**: Firebase App Check (`ReCaptchaEnterpriseProvider` + Debug Token), Firebase Auth (Anonymous & Google), Cloud Firestore (Offline Multi-Tab Persistence), Firebase Remote Config
-- **Visuals & Graphs**: `@xyflow/react` (interactive canvas, minimap, auto-layout, animated conflict edges)
+- **Visuals & Graphs**: `@xyflow/react` (interactive canvas, editorial node cards, zoom controls, dashed contradiction edges)
 - **Document & Multimodal Parser**: `pdfjs-dist` (browser-native worker)
+- **Automated Testing**: `vitest` + `jsdom` (`15` tests covering document parsing, hybrid routing/fallback, PII firewall & Firestore guards, benchmark telemetry, compliance, and theme persistence)
 - **PWA / Offline**: `vite-plugin-pwa` (Workbox precaching and service worker)
 
 ---
