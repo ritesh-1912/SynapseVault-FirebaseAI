@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { parseUploadedFile, type ParsedDocument } from '../services/documentParser';
-import { Plus, Loader2, X } from 'lucide-react';
+import { Plus, Loader2, X, Upload } from 'lucide-react';
 
 export interface SourceDocument {
   id: string;
@@ -13,6 +13,10 @@ export interface SourceDocument {
     parsed: boolean;
     redactedLocally: boolean;
     graphIndexed: boolean;
+  };
+  metrics?: {
+    nodesExtracted: number;
+    redactionsBlocked: number;
   };
   timestamp: number;
 }
@@ -84,6 +88,13 @@ AUDIT SUMMARY & REGULATORY CERTIFICATION:
     timestamp: Date.now() - 10800000,
   },
 ];
+
+const FILE_TYPE_BADGE: Record<SourceDocument['fileType'], string> = {
+  pdf: 'PDF',
+  markdown: 'MD',
+  image: 'IMG',
+  text: 'TXT',
+};
 
 interface SourceVaultProps {
   documents: SourceDocument[];
@@ -161,67 +172,91 @@ export const SourceVault: React.FC<SourceVaultProps> = ({
         setIsDragging(false);
         await handleFiles(e.dataTransfer.files);
       }}
-      className={`h-full w-[240px] shrink-0 bg-[#F3F3EF] border-r border-[#E6E6E2] flex flex-col transition duration-150 ${
-        isDragging ? 'bg-[#EBEBE5]' : ''
+      className={`h-full w-[252px] shrink-0 bg-[var(--sv-sidebar)] border-r border-[var(--sv-border)] flex flex-col transition-colors duration-150 ${
+        isDragging ? 'bg-[var(--sv-tint)]' : ''
       }`}
     >
       {/* Sidebar Header */}
-      <div className="px-4 py-3 border-b border-[#E6E6E2] flex items-center justify-between">
-        <span className="text-[12px] font-medium text-[#63635E]">Sources</span>
+      <div className="px-4 py-3 border-b border-[var(--sv-border)] flex items-center justify-between">
+        <span className="text-[12px] font-medium text-[var(--sv-secondary)]">Sources</span>
         {documents.length > 0 && (
-          <span className="text-[12px] font-mono tabular-nums text-[#94948E]">
+          <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[var(--sv-surface)] border border-[var(--sv-border)] text-[var(--sv-secondary)]">
             {documents.length}
           </span>
         )}
       </div>
 
-      {/* Clean Vertical List of Files */}
-      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5">
+      {/* Vertical Source File List */}
+      <div className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-1">
         {documents.length === 0 ? (
-          <div className="px-2 py-6 space-y-3 text-[13px] text-[#63635E]">
-            <p className="leading-relaxed">No documents staged.</p>
+          <div className="px-2 py-6 space-y-3 text-[13px] text-[var(--sv-secondary)]">
+            <p className="leading-relaxed">No documents staged in vault yet.</p>
             <button
               type="button"
               onClick={onLoadSampleInvestigation}
-              className="text-[12px] font-medium text-[#141413] underline underline-offset-4 hover:text-[#2B2B29] cursor-pointer"
+              className="text-[12px] font-medium text-[var(--sv-ink)] underline underline-offset-4 hover:opacity-80 cursor-pointer"
             >
-              Load sample case study
+              Load Project Helios sample
             </button>
           </div>
         ) : (
           documents.map((doc) => {
             const isSelected = activeDocumentId === doc.id;
+            const nodeCount = doc.metrics?.nodesExtracted;
+            const piiCount = doc.metrics?.redactionsBlocked;
+
             return (
               <div
                 key={doc.id}
                 onClick={() => onSelectDocument(doc)}
-                className={`group px-2.5 py-2 rounded-md flex items-center justify-between gap-2 transition duration-150 cursor-pointer ${
+                className={`group px-2.5 py-2 rounded-lg border transition duration-150 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#FFFFFF] text-[#141413] border border-[#E6E6E2]'
-                    : 'border border-transparent text-[#63635E] hover:text-[#141413] hover:bg-[#E6E6E2]/50'
+                    ? 'bg-[var(--sv-surface)] text-[var(--sv-ink)] border-[var(--sv-border)] shadow-xs'
+                    : 'border-transparent text-[var(--sv-secondary)] hover:text-[var(--sv-ink)] hover:bg-[var(--sv-surface)]/60'
                 }`}
               >
-                <span className="text-[13px] font-medium truncate leading-snug">{doc.name}</span>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <span className="mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[var(--sv-tint)] border border-[var(--sv-border)] text-[var(--sv-secondary)] shrink-0">
+                      {FILE_TYPE_BADGE[doc.fileType] || 'DOC'}
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[12.5px] font-medium truncate leading-snug text-[var(--sv-ink)]">
+                        {doc.name}
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[var(--sv-tertiary)]">
+                        {nodeCount !== undefined ? (
+                          <span>{nodeCount} nodes</span>
+                        ) : (
+                          <span>{Math.max(1, Math.round(doc.sizeBytes / 1024))} KB</span>
+                        )}
+                        {piiCount !== undefined && piiCount > 0 && (
+                          <span style={{ color: 'var(--sv-local)' }}>{piiCount} PII blocked</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  {processingVault && (
-                    <Loader2
-                      className="w-3.5 h-3.5 animate-spin text-[#63635E]"
-                      aria-label="Processing"
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteDocument(doc.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 text-[#94948E] hover:text-[#B91C1C] p-0.5 transition duration-150 cursor-pointer"
-                    title="Remove document"
-                    aria-label={`Remove ${doc.name}`}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                    {processingVault && (
+                      <Loader2
+                        className="w-3.5 h-3.5 animate-spin text-[var(--sv-secondary)]"
+                        aria-label="Processing"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteDocument(doc.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 text-[var(--sv-tertiary)] hover:text-[var(--sv-risk)] p-0.5 transition duration-150 cursor-pointer"
+                      title="Remove document"
+                      aria-label={`Remove ${doc.name}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );
@@ -229,20 +264,23 @@ export const SourceVault: React.FC<SourceVaultProps> = ({
         )}
 
         {ingestionError && (
-          <div className="mt-2 px-2.5 py-2 text-[12px] text-[#B91C1C] border-l-2 border-[#B91C1C] bg-[#FFFFFF]">
+          <div
+            className="mt-2 px-2.5 py-2 text-[12px] border-l-2 bg-[var(--sv-surface)] rounded-r-md"
+            style={{ color: 'var(--sv-risk)', borderColor: 'var(--sv-risk)' }}
+          >
             {ingestionError}
           </div>
         )}
       </div>
 
-      {/* Bottom Controls: Process when pending + Add documents dropzone + Saved vaults */}
-      <div className="p-3 border-t border-[#E6E6E2] space-y-2">
+      {/* Bottom Controls: Process pending docs + Refined Dropzone + Saved vaults */}
+      <div className="p-3 border-t border-[var(--sv-border)] space-y-2.5">
         {documents.length > 0 && hasPendingDocs && (
           <button
             type="button"
             onClick={onProcessVault}
             disabled={processingVault}
-            className="w-full h-8 px-3 rounded-md bg-[#141413] hover:bg-[#2B2B29] text-[#FFFFFF] text-[13px] font-medium transition duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full h-8 px-3 rounded-md bg-[var(--sv-cta-bg)] hover:bg-[var(--sv-cta-bg-hover)] text-[var(--sv-cta-text)] text-[12.5px] font-medium transition duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {processingVault ? (
               <>
@@ -255,16 +293,31 @@ export const SourceVault: React.FC<SourceVaultProps> = ({
           </button>
         )}
 
-        <label className="w-full h-8 px-3 rounded-md border border-[#E6E6E2] hover:border-[#CFCFC9] bg-[#FFFFFF] flex items-center justify-center gap-1.5 text-[13px] font-medium text-[#141413] transition duration-150 cursor-pointer">
+        <label
+          className={`w-full rounded-lg border border-dashed transition duration-150 cursor-pointer px-3 py-2.5 flex flex-col items-center justify-center gap-1 text-center ${
+            isDragging
+              ? 'border-[var(--sv-ink)] bg-[var(--sv-surface)]'
+              : 'border-[var(--sv-border-hover)] hover:border-[var(--sv-ink)] bg-[var(--sv-surface)]/70 hover:bg-[var(--sv-surface)]'
+          }`}
+        >
           {parsing ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#63635E]" />
-              <span>Parsing...</span>
-            </>
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--sv-ink)]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--sv-secondary)]" />
+              <span>Parsing document...</span>
+            </div>
           ) : (
             <>
-              <Plus className="w-3.5 h-3.5 text-[#63635E]" />
-              <span>Add documents</span>
+              <div className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--sv-ink)]">
+                {isDragging ? (
+                  <Upload className="w-3.5 h-3.5 text-[var(--sv-secondary)]" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5 text-[var(--sv-secondary)]" />
+                )}
+                <span>{isDragging ? 'Drop files to ingest' : 'Add documents'}</span>
+              </div>
+              <span className="text-[11px] text-[var(--sv-tertiary)]">
+                PDF, Markdown, TXT, or Image
+              </span>
             </>
           )}
           <input
@@ -283,7 +336,7 @@ export const SourceVault: React.FC<SourceVaultProps> = ({
           <button
             type="button"
             onClick={onOpenSavedWorkspaces}
-            className="w-full py-1 text-[12px] text-[#63635E] hover:text-[#141413] text-center transition duration-150 cursor-pointer"
+            className="w-full py-1 text-[12px] text-[var(--sv-secondary)] hover:text-[var(--sv-ink)] text-center transition duration-150 cursor-pointer"
           >
             Saved vaults ({savedWorkspacesCount})
           </button>

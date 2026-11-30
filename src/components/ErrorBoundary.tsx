@@ -36,20 +36,23 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   public override render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="h-full w-full flex flex-col items-center justify-center p-6 bg-[#FBFBF9] text-[#141413]">
-          <div className="max-w-md w-full bg-[#FFFFFF] border border-[#E6E6E2] rounded-lg p-6 space-y-4">
+        <div className="h-full w-full flex flex-col items-center justify-center p-6 bg-[var(--sv-canvas)] text-[var(--sv-ink)]">
+          <div className="max-w-md w-full sv-card rounded-xl p-6 space-y-4">
             <div className="space-y-1">
-              <h3 className="font-serif text-lg font-medium text-[#141413]">
+              <h3 className="font-serif text-lg font-medium text-[var(--sv-ink)]">
                 {this.props.fallbackTitle || 'Component Error'}
               </h3>
-              <p className="text-[13px] text-[#63635E] leading-relaxed">
+              <p className="text-[13px] text-[var(--sv-secondary)] leading-relaxed">
                 {this.props.fallbackMessage ||
                   'An unexpected rendering error occurred. Resetting the view restores normal operation.'}
               </p>
             </div>
 
             {this.state.error && (
-              <div className="bg-[#FBFBF9] border border-[#E6E6E2] rounded-md p-2.5 text-[12px] font-mono text-[#B91C1C] overflow-x-auto">
+              <div
+                className="bg-[var(--sv-canvas)] border border-[var(--sv-border)] rounded-md p-2.5 text-[12px] font-mono overflow-x-auto"
+                style={{ color: 'var(--sv-risk)' }}
+              >
                 {this.state.error.message || String(this.state.error)}
               </div>
             )}
@@ -57,7 +60,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.handleReset}
-              className="h-8 px-3.5 rounded-md bg-[#141413] hover:bg-[#2B2B29] text-[#FFFFFF] text-[13px] font-medium transition duration-150 cursor-pointer"
+              className="h-8 px-3.5 rounded-md bg-[var(--sv-cta-bg)] hover:bg-[var(--sv-cta-bg-hover)] text-[var(--sv-cta-text)] text-[13px] font-medium transition duration-150 cursor-pointer"
             >
               Reset view
             </button>

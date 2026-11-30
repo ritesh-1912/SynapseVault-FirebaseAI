@@ -58,6 +58,11 @@ import {
   runSideBySideBenchmark,
 } from '../src/services/hybridAI';
 import { saveWorkspace, updateWorkspace } from '../src/services/workspaceStore';
+import {
+  THEME_STORAGE_KEY,
+  resolveInitialTheme,
+  applyThemeToDocument,
+} from '../src/hooks/useTheme';
 import { SAMPLE_HELIOS_CASE_STUDY } from '../src/components/SourceVault';
 
 // Polyfill File.prototype.text / arrayBuffer if missing in jsdom File instances
@@ -422,5 +427,21 @@ describe('4. Benchmark, Sample Case Study & Compliance Invariants', () => {
     const getAiIdx = hybridAiSrc.indexOf('getAI(app');
     expect(appCheckRefIdx).toBeGreaterThan(-1);
     expect(getAiIdx).toBeGreaterThan(appCheckRefIdx);
+  });
+
+  it('resolves, persists, and applies Light/Dark theme tokens on documentElement', () => {
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
+    expect(resolveInitialTheme()).toBe('light');
+
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+    expect(resolveInitialTheme()).toBe('dark');
+
+    applyThemeToDocument('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    applyThemeToDocument('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });
 });

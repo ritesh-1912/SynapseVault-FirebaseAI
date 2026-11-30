@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   auth,
   signInAnonymouslyUser,
@@ -27,6 +27,7 @@ import {
   TelemetryHeader,
   type InferenceModeSetting,
   type StudioView,
+  type WalkthroughStepItem,
 } from './components/TelemetryHeader';
 import {
   SourceVault,
@@ -43,9 +44,12 @@ import {
   subscribeToWorkspaces,
   type WorkspaceRecord,
 } from './services/workspaceStore';
-import { X, Loader2 } from 'lucide-react';
+import { useTheme } from './hooks/useTheme';
+import { X, Loader2, ArrowRight, Upload } from 'lucide-react';
 
 export default function App() {
+  const { theme, isDark, toggleTheme } = useTheme();
+
   // Auth state
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -94,6 +98,7 @@ export default function App() {
   const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
   const [processingVault, setProcessingVault] = useState<boolean>(false);
   const [emptyStateUploading, setEmptyStateUploading] = useState<boolean>(false);
+  const [emptyStateDragging, setEmptyStateDragging] = useState<boolean>(false);
 
   // Graph & Intelligence State
   const [nodes, setNodes] = useState<GraphNode[]>([]);
@@ -107,6 +112,12 @@ export default function App() {
   const [audioUsedFallback, setAudioUsedFallback] = useState<boolean>(false);
   const [isGeneratingAudio, setIsGeneratingAudio] = useState<boolean>(false);
   const [pipelineNotice, setPipelineNotice] = useState<string | null>(null);
+
+  // Judge Walkthrough Progress Trackers
+  const [visitedRedactions, setVisitedRedactions] = useState<boolean>(false);
+  const [inspectedCanvasNode, setInspectedCanvasNode] = useState<boolean>(false);
+  const [triggeredAudioBriefing, setTriggeredAudioBriefing] = useState<boolean>(false);
+  const [ranBenchmark, setRanBenchmark] = useState<boolean>(false);
 
   // 1. Auto-authenticate judges via Anonymous Auth on first load
   useEffect(() => {
@@ -193,6 +204,23 @@ export default function App() {
 
     return () => unsubscribe();
   }, [user, activeWorkspaceId]);
+
+  const handleSelectView = useCallback(
+    (view: StudioView) => {
+      setActiveView(view);
+      if (view === 'redactions' && (redactions.length > 0 || documents.length > 0)) {
+        setVisitedRedactions(true);
+      }
+    },
+    [redactions.length, documents.length]
+  );
+
+  const handleSelectNode = useCallback((node: GraphNode | null) => {
+    setSelectedNode(node);
+    if (node) {
+      setInspectedCanvasNode(true);
+    }
+  }, []);
 
   const handleSetMode = (mode: InferenceModeSetting, isManual: boolean) => {
     setActiveMode(mode);
@@ -295,10 +323,12 @@ export default function App() {
         }
 
         const docPrefix = `d${i}_`;
+        let docNodeCount = 0;
         res.extraction.nodes.forEach((n) => {
           const namespacedId = `${docPrefix}${n.id}`;
           if (!aggregatedNodes.some((existing) => existing.id === namespacedId)) {
             aggregatedNodes.push({ ...n, id: namespacedId });
+            docNodeCount += 1;
           }
         });
 
@@ -321,6 +351,10 @@ export default function App() {
             parsed: true,
             redactedLocally: true,
             graphIndexed: true,
+          },
+          metrics: {
+            nodesExtracted: docNodeCount,
+            redactionsBlocked: res.extraction.redactions.length,
           },
         };
       }
@@ -350,7 +384,14 @@ export default function App() {
       const fallbackSanitized = targetDocs.map((d) => {
         const fw = applyClientPiiFirewall(d.content);
         return {
-          doc: { ...d, status: { ...d.status, redactedLocally: true } },
+          doc: {
+            ...d,
+            status: { ...d.status, redactedLocally: true },
+            metrics: {
+              nodesExtracted: d.metrics?.nodesExtracted || 0,
+              redactionsBlocked: fw.extraRedactions.length,
+            },
+          },
           text: `\n--- [DOCUMENT: ${d.name}] ---\n${fw.sanitized}`,
           redactions: fw.extraRedactions,
         };
@@ -440,6 +481,7 @@ export default function App() {
     try {
       const res = await generateAudioBriefing(textToSpeak);
       setAudioUsedFallback(res.usedFallback);
+      setTriggeredAudioBriefing(true);
       if (res.audioUrl) {
         setAudioUrl(res.audioUrl);
       }
@@ -465,7 +507,7 @@ export default function App() {
   };
 
   // 1-Click Sample Case Study loader
-  const handleLoadSampleInvestigation = () => {
+  const handleLoadSampleInvestigation = useCallback(() => {
     const freshDocs = SAMPLE_HELIOS_CASE_STUDY.map((d) => ({
       ...d,
       status: { parsed: true, redactedLocally: false, graphIndexed: false },
@@ -484,7 +526,8 @@ export default function App() {
     setActiveView('canvas');
     setSidebarOpen(true);
     void processDocuments(freshDocs);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeMode]);
 
   // Empty-state file upload handler
   const handleEmptyStateFiles = async (files: FileList | null) => {
@@ -516,20 +559,95 @@ export default function App() {
       setDocuments(parsedDocs);
       setActiveDocumentId(parsedDocs[0].id);
       setSidebarOpen(true);
+      void processDocuments(parsedDocs);
     }
   };
 
   const activeDocument = documents.find((d) => d.id === activeDocumentId) || documents[0];
+  const contradictionsCount = useMemo(() => {
+    if (cloudBriefing?.contradictions?.length) {
+      return cloudBriefing.contradictions.length;
+    }
+    return edges.filter((e) => e.relation === 'CONTRADICTS').length;
+  }, [cloudBriefing, edges]);
+
+  // 5-Step Judge Walkthrough Checklist (auto-checked by real user actions)
+  const walkthroughSteps: WalkthroughStepItem[] = useMemo(
+    () => [
+      {
+        id: 'load-sources',
+        number: 1,
+        title: 'Load Project Helios sample case study',
+        description: 'Or upload PDF, Markdown, or Image files directly into the local vault.',
+        completed: documents.length > 0,
+        onSelect: () => {
+          setActiveView('canvas');
+          if (documents.length === 0) {
+            handleLoadSampleInvestigation();
+          }
+        },
+      },
+      {
+        id: 'inspect-redactions',
+        number: 2,
+        title: 'Inspect local PII redactions blocked on-device',
+        description: 'Verify zero raw bytes leave the browser before cloud synthesis.',
+        completed: visitedRedactions && documents.length > 0,
+        onSelect: () => handleSelectView('redactions'),
+      },
+      {
+        id: 'inspect-canvas',
+        number: 3,
+        title: 'Click a graph node or red contradiction edge',
+        description: 'Inspect extracted evidence and cross-document links on the Canvas.',
+        completed: inspectedCanvasNode,
+        onSelect: () => setActiveView('canvas'),
+      },
+      {
+        id: 'cloud-briefing-audio',
+        number: 4,
+        title: 'Generate Cloud Briefing & play Audio Briefing',
+        description: 'Escalate sanitized topology to Gemini 3.8 Flash & TTS narration.',
+        completed: Boolean(cloudBriefing) && (triggeredAudioBriefing || Boolean(audioUrl)),
+        onSelect: () => handleSelectView('briefing'),
+      },
+      {
+        id: 'run-benchmark',
+        number: 5,
+        title: 'Run the On-Device vs. Cloud Benchmark comparison',
+        description: 'Compare live latency, network egress (0 B local), and cost side-by-side.',
+        completed: ranBenchmark,
+        onSelect: () => setShowBenchmarkModal(true),
+      },
+    ],
+    [
+      documents.length,
+      visitedRedactions,
+      inspectedCanvasNode,
+      cloudBriefing,
+      triggeredAudioBriefing,
+      audioUrl,
+      ranBenchmark,
+      handleLoadSampleInvestigation,
+      handleSelectView,
+    ]
+  );
 
   return (
-    <div className="h-screen w-screen bg-[#FBFBF9] text-[#141413] flex flex-col font-sans overflow-hidden">
-      {/* Minimal 48px Editorial Header */}
+    <div className="h-screen w-screen bg-[var(--sv-canvas)] text-[var(--sv-ink)] flex flex-col font-sans overflow-hidden transition-colors duration-150">
+      {/* 52px Editorial Header */}
       <TelemetryHeader
+        theme={theme}
+        onToggleTheme={toggleTheme}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         activeView={activeView}
-        onSelectView={setActiveView}
+        onSelectView={handleSelectView}
+        documentsCount={documents.length}
+        nodesCount={nodes.length}
         redactionsCount={redactions.length}
+        contradictionsCount={contradictionsCount}
+        walkthroughSteps={walkthroughSteps}
         promptApiStatus={promptApiStatus}
         downloadProgress={downloadProgress}
         activeMode={activeMode}
@@ -566,9 +684,9 @@ export default function App() {
 
       {/* Workspace Body */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative">
-        {/* Slim 240px Collapsible Source Sidebar */}
+        {/* Slim 252px Collapsible Source Sidebar */}
         {sidebarOpen && (
-          <div className="fixed inset-y-12 left-0 z-40 md:static md:inset-auto h-[calc(100vh-48px)] md:h-full">
+          <div className="fixed inset-y-[52px] left-0 z-40 md:static md:inset-auto h-[calc(100vh-52px)] md:h-full">
             <SourceVault
               documents={documents}
               activeDocumentId={activeDocumentId}
@@ -596,62 +714,159 @@ export default function App() {
         )}
 
         {/* Main Workspace Canvas / Editorial Views */}
-        <section className="flex-1 min-h-0 min-w-0 h-full flex flex-col relative overflow-hidden bg-[#FBFBF9]">
+        <section className="flex-1 min-h-0 min-w-0 h-full flex flex-col relative overflow-hidden bg-[var(--sv-canvas)]">
           {activeView === 'canvas' && documents.length === 0 ? (
-            /* Serene Centered Editorial Empty State (zero cards or feature grids) */
+            /* Guided Editorial Onboarding Canvas */
             <div
-              onDragOver={(e) => e.preventDefault()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setEmptyStateDragging(true);
+              }}
+              onDragLeave={() => setEmptyStateDragging(false)}
               onDrop={async (e) => {
                 e.preventDefault();
+                setEmptyStateDragging(false);
                 await handleEmptyStateFiles(e.dataTransfer.files);
               }}
-              className="flex-1 h-full flex items-center justify-center px-6"
+              className={`flex-1 h-full overflow-y-auto flex items-center justify-center transition-colors duration-150 ${
+                emptyStateDragging ? 'bg-[var(--sv-tint)]' : ''
+              }`}
             >
-              <div className="max-w-[480px] mx-auto text-center space-y-5">
-                <h1 className="font-serif text-3xl font-normal tracking-tight text-[#141413]">
-                  Private research, mapped locally.
-                </h1>
-                <p className="text-[14px] text-[#63635E] leading-relaxed">
-                  Redact sensitive details and map document relationships on-device, then
-                  synthesize sanitized findings in the cloud.
-                </p>
-                <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleLoadSampleInvestigation}
-                    className="h-9 px-4 rounded-md bg-[#141413] hover:bg-[#2B2B29] text-[#FFFFFF] text-[13px] font-medium transition duration-150 cursor-pointer"
-                  >
-                    Load sample case study
-                  </button>
-
-                  <label className="h-9 px-4 rounded-md border border-[#DCDCD6] hover:border-[#CFCFC9] bg-[#FFFFFF] text-[#141413] text-[13px] font-medium inline-flex items-center gap-2 transition duration-150 cursor-pointer">
-                    {emptyStateUploading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>{emptyStateUploading ? 'Parsing...' : 'Upload files'}</span>
-                    <input
-                      type="file"
-                      multiple
-                      accept=".pdf,.txt,.md,image/png,image/jpeg,image/webp"
-                      onChange={(e) => {
-                        void handleEmptyStateFiles(e.target.files);
-                        e.target.value = '';
+              <div className="max-w-3xl w-full mx-auto px-6 py-12 space-y-10">
+                {/* Centered Hero Block */}
+                <div className="text-center space-y-5">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--sv-border)] bg-[var(--sv-surface)] text-[12px] font-medium text-[var(--sv-secondary)] shadow-2xs">
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{
+                        backgroundColor:
+                          promptApiStatus === 'available'
+                            ? 'var(--sv-local)'
+                            : 'var(--sv-cloud)',
                       }}
-                      className="hidden"
                     />
-                  </label>
+                    <span>Hybrid Inference Workspace · On-Device + Cloud</span>
+                  </div>
+
+                  <h1 className="font-serif text-4xl font-normal tracking-tight text-[var(--sv-ink)] leading-[1.15]">
+                    Private research, mapped locally and synthesized cleanly.
+                  </h1>
+
+                  <p className="max-w-xl mx-auto text-[15px] text-[var(--sv-secondary)] leading-relaxed">
+                    Scrub sensitive PII and build your evidence graph directly in-browser before
+                    escalating sanitized topology to Gemini 3.8 Flash.
+                  </p>
+
+                  {/* Primary CTA Row */}
+                  <div className="pt-2 flex flex-col items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handleLoadSampleInvestigation}
+                        className="h-10 px-5 rounded-lg bg-[var(--sv-cta-bg)] hover:bg-[var(--sv-cta-bg-hover)] text-[var(--sv-cta-text)] text-[13.5px] font-medium inline-flex items-center gap-2 transition duration-150 cursor-pointer shadow-xs"
+                      >
+                        <span>Load Sample Investigation (Project Helios)</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+
+                      <label
+                        className={`h-10 px-4 rounded-lg border text-[13.5px] font-medium inline-flex items-center gap-2 transition duration-150 cursor-pointer ${
+                          emptyStateDragging
+                            ? 'border-[var(--sv-ink)] bg-[var(--sv-surface)]'
+                            : 'border-[var(--sv-border)] hover:border-[var(--sv-border-hover)] bg-[var(--sv-surface)]'
+                        } text-[var(--sv-ink)]`}
+                      >
+                        {emptyStateUploading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Upload className="w-4 h-4 text-[var(--sv-secondary)]" />
+                        )}
+                        <span>
+                          {emptyStateUploading
+                            ? 'Parsing files...'
+                            : 'Upload PDF, Markdown, or Image'}
+                        </span>
+                        <input
+                          type="file"
+                          multiple
+                          accept=".pdf,.txt,.md,image/png,image/jpeg,image/webp"
+                          onChange={(e) => {
+                            void handleEmptyStateFiles(e.target.files);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <p className="text-[12px] font-mono text-[var(--sv-tertiary)]">
+                      3 documents · embedded PII · hidden engineering contradiction · drag &amp; drop
+                      supported
+                    </p>
+                  </div>
+                </div>
+
+                {/* 3-Step Horizontal Pipeline Overview */}
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-3">
+                  <div className="sv-card rounded-xl p-4.5 space-y-2">
+                    <div
+                      className="text-[11px] font-mono font-medium tracking-wider"
+                      style={{ color: 'var(--sv-local)' }}
+                    >
+                      01 · On-Device Privacy Firewall
+                    </div>
+                    <p className="text-[12.5px] text-[var(--sv-secondary)] leading-relaxed">
+                      Parses files in-browser and redacts PII locally via Gemini Nano with 0 B cloud
+                      egress.
+                    </p>
+                  </div>
+
+                  <div className="hidden md:flex items-center justify-center text-[var(--sv-tertiary)]">
+                    <ArrowRight className="w-4 h-4" />
+                  </div>
+
+                  <div className="sv-card rounded-xl p-4.5 space-y-2">
+                    <div className="text-[11px] font-mono font-medium tracking-wider text-[var(--sv-ink)]">
+                      02 · Local Knowledge Graph
+                    </div>
+                    <p className="text-[12.5px] text-[var(--sv-secondary)] leading-relaxed">
+                      Extracts structured entities, risks, and cross-document contradictions
+                      offline.
+                    </p>
+                  </div>
+
+                  <div className="hidden md:flex items-center justify-center text-[var(--sv-tertiary)]">
+                    <ArrowRight className="w-4 h-4" />
+                  </div>
+
+                  <div className="sv-card rounded-xl p-4.5 space-y-2">
+                    <div
+                      className="text-[11px] font-mono font-medium tracking-wider"
+                      style={{ color: 'var(--sv-cloud)' }}
+                    >
+                      03 · Sanitized Cloud Synthesis
+                    </div>
+                    <p className="text-[12.5px] text-[var(--sv-secondary)] leading-relaxed">
+                      Escalates only redacted topology to Gemini 3.8 Flash for executive briefings
+                      and audio narration.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
           ) : activeView === 'canvas' ? (
             <GraphCanvas
+              isDark={isDark}
               nodes={nodes}
               edges={edges}
               documents={documents}
               activeDocumentId={activeDocumentId}
               selectedNode={selectedNode}
-              onSelectNode={setSelectedNode}
+              onSelectNode={handleSelectNode}
               onRunLocalQA={handleRunLocalQA}
               processingVault={processingVault}
               onProcessVault={() => processDocuments(documents)}
+              onNavigateToRedactions={() => handleSelectView('redactions')}
             />
           ) : (
             <IntelligencePanel
@@ -670,20 +885,27 @@ export default function App() {
               audioUsedFallback={audioUsedFallback}
               isGeneratingAudio={isGeneratingAudio}
               onGenerateAudio={handleGenerateAudio}
+              onAudioPlayed={() => setTriggeredAudioBriefing(true)}
               isOnline={isOnline}
               onProcessVault={() => processDocuments(documents)}
               processingVault={processingVault}
+              lastTelemetry={lastTelemetry}
+              onNavigateToBriefing={() => handleSelectView('briefing')}
+              onOpenBenchmark={() => setShowBenchmarkModal(true)}
             />
           )}
 
           {/* Non-intrusive notice on failure */}
           {pipelineNotice && (
-            <div className="fixed top-16 right-4 z-50 max-w-md bg-[#FFFFFF] border border-[#E6E6E2] border-l-2 border-l-[#B91C1C] rounded-md p-3.5 shadow-md flex items-start gap-3 text-[13px] text-[#141413]">
+            <div
+              className="fixed top-16 right-4 z-50 max-w-md sv-popover rounded-lg border-l-2 p-3.5 flex items-start gap-3 text-[13px] text-[var(--sv-ink)]"
+              style={{ borderLeftColor: 'var(--sv-risk)' }}
+            >
               <span className="flex-1 leading-relaxed">{pipelineNotice}</span>
               <button
                 type="button"
                 onClick={() => setPipelineNotice(null)}
-                className="text-[#94948E] hover:text-[#141413] p-0.5 cursor-pointer"
+                className="text-[var(--sv-tertiary)] hover:text-[var(--sv-ink)] p-0.5 cursor-pointer"
                 aria-label="Dismiss notice"
               >
                 <X className="w-3.5 h-3.5" />
@@ -695,14 +917,17 @@ export default function App() {
 
       {/* Saved Vaults Modal */}
       {showHistoryModal && (
-        <div className="fixed inset-0 z-50 bg-[#141413]/30 flex items-center justify-center p-4">
-          <div className="bg-[#FFFFFF] border border-[#E6E6E2] rounded-lg max-w-xl w-full max-h-[85vh] flex flex-col shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E6E6E2]">
-              <h3 className="font-serif text-xl font-medium text-[#141413]">Saved Vaults</h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'var(--sv-backdrop)' }}
+        >
+          <div className="sv-popover rounded-xl max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--sv-border)]">
+              <h3 className="font-serif text-xl font-medium text-[var(--sv-ink)]">Saved Vaults</h3>
               <button
                 type="button"
                 onClick={() => setShowHistoryModal(false)}
-                className="text-[#94948E] hover:text-[#141413] p-1 cursor-pointer"
+                className="text-[var(--sv-tertiary)] hover:text-[var(--sv-ink)] p-1 cursor-pointer"
                 aria-label="Close saved vaults"
               >
                 <X className="w-4 h-4" />
@@ -741,19 +966,22 @@ export default function App() {
                   uid={user.uid}
                 />
               ) : (
-                <p className="text-[13px] text-[#63635E]">Sign in to view saved vaults.</p>
+                <p className="text-[13px] text-[var(--sv-secondary)]">
+                  Sign in to view saved vaults.
+                </p>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Minimal Benchmark Modal */}
+      {/* Benchmark Modal */}
       <BenchmarkModal
         isOpen={showBenchmarkModal}
         onClose={() => setShowBenchmarkModal(false)}
         activeDocumentText={activeDocument?.content}
         isOnline={isOnline}
+        onBenchmarkComplete={() => setRanBenchmark(true)}
       />
     </div>
   );

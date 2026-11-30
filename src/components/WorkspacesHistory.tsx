@@ -27,7 +27,7 @@ export const WorkspacesHistory: React.FC<WorkspacesHistoryProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-[12px] text-[#63635E]">
+      <div className="flex items-center justify-between text-[12px] text-[var(--sv-secondary)]">
         <span className="font-mono">users/{uid.slice(0, 8)}.../workspaces</span>
         <span className="font-mono tabular-nums">
           {workspaces.length} {workspaces.length === 1 ? 'vault' : 'vaults'}
@@ -35,24 +35,26 @@ export const WorkspacesHistory: React.FC<WorkspacesHistoryProps> = ({
       </div>
 
       {workspaces.length === 0 ? (
-        <p className="py-6 text-center text-[13px] text-[#63635E] border-t border-[#E6E6E2]">
+        <p className="py-6 text-center text-[13px] text-[var(--sv-secondary)] border-t border-[var(--sv-border)]">
           No saved vaults yet. Extract a source set to persist it to Firestore.
         </p>
       ) : (
-        <div className="divide-y divide-[#E6E6E2] border-t border-[#E6E6E2]">
+        <div className="divide-y divide-[var(--sv-border)] border-t border-[var(--sv-border)]">
           {workspaces.map((ws) => {
             const isSelected = selectedWorkspaceId === ws.id;
             return (
               <div
                 key={ws.id}
                 onClick={() => onSelectWorkspace(ws)}
-                className={`py-3.5 px-2 flex items-start justify-between gap-4 transition duration-150 cursor-pointer ${
-                  isSelected ? 'bg-[#F3F3EF]' : 'hover:bg-[#FBFBF9]'
+                className={`py-3.5 px-2.5 flex items-start justify-between gap-4 transition duration-150 cursor-pointer rounded-md ${
+                  isSelected ? 'bg-[var(--sv-tint)]' : 'hover:bg-[var(--sv-tint)]/60'
                 }`}
               >
                 <div className="min-w-0 space-y-1">
-                  <div className="text-[13px] font-medium text-[#141413] truncate">{ws.name}</div>
-                  <div className="text-[12px] font-mono tabular-nums text-[#63635E]">
+                  <div className="text-[13px] font-medium text-[var(--sv-ink)] truncate">
+                    {ws.name}
+                  </div>
+                  <div className="text-[12px] font-mono tabular-nums text-[var(--sv-secondary)]">
                     {ws.nodes.length} nodes · {ws.edges.length} edges · {ws.redactionsCount}{' '}
                     redactions
                     {ws.cloudBriefing ? ' · briefed' : ''}
@@ -63,7 +65,7 @@ export const WorkspacesHistory: React.FC<WorkspacesHistoryProps> = ({
                 <button
                   type="button"
                   onClick={(e) => handleDelete(e, ws.id)}
-                  className="text-[#94948E] hover:text-[#B91C1C] p-1 transition duration-150 cursor-pointer shrink-0"
+                  className="text-[var(--sv-tertiary)] hover:text-[var(--sv-risk)] p-1 transition duration-150 cursor-pointer shrink-0"
                   title="Delete vault"
                   aria-label={`Delete ${ws.name}`}
                 >
