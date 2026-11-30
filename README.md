@@ -4,7 +4,7 @@
 
 - **Live Demo**: [https://synapsevault-38f14.web.app](https://synapsevault-38f14.web.app) *(Note: Firebase App Check uses a debug token for hackathon evaluation so judges can test across environments without reCAPTCHA friction.)*
 - **Repository**: [https://github.com/ritesh-1912/SynapseVault-FirebaseAI](https://github.com/ritesh-1912/SynapseVault-FirebaseAI)
-- **Demo Video**: [YOUTUBE_DEMO_URL]
+- **Demo Video**: https://youtu.be/nhnYztxYwCA
 
 [![Firebase](https://img.shields.io/badge/Firebase-v11.4+-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
 [![Gemini 3.8 Flash](https://img.shields.io/badge/Gemini-3.8--flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
